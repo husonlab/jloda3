@@ -25,6 +25,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.zip.Deflater;
 
 /**
  * class for writing output
@@ -133,13 +134,22 @@ public class OutputWriter implements IOutputWriter, IInputReaderOutputWriter {
 	 * write a string, compressed, if long enough
 	 */
 	public void writeString(byte[] str, int offset, int length) throws IOException {
+		writeString(str, offset, length, Deflater.BEST_COMPRESSION);
+	}
+
+	/**
+	 * write a string, compressed at the given level, if long enough. It is read back as any other string
+	 *
+	 * @param deflateLevel 1 (fastest) to 9 (Deflater.BEST_COMPRESSION, which is what the other methods use)
+	 */
+	public void writeString(byte[] str, int offset, int length, int deflateLevel) throws IOException {
 		if (str == null)
 			writeInt(0);
 		else {
 			if (useCompression && length >= Compressor.MIN_SIZE_FOR_DEFLATION) {
 				if (byteBuffer.length < length)
 					byteBuffer = new byte[2 * length]; // surely compressed with never be longer than 2*uncompressed
-				int numberOfBytes = compressor.deflateString2ByteArray(str, offset, length, byteBuffer);
+				int numberOfBytes = compressor.deflateString2ByteArray(str, offset, length, byteBuffer, deflateLevel);
 				writeInt(numberOfBytes);
 				outs.write(byteBuffer, 0, Math.abs(numberOfBytes));
 				position += Math.abs(numberOfBytes);

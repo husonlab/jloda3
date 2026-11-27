@@ -38,6 +38,8 @@ import java.util.zip.Inflater;
 public class Compressor {
 	private final Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION, true);
 	private final Inflater inflater = new Inflater(true);
+	private Deflater otherDeflater; // for a level other than the best one, made when first asked for
+	private int otherLevel;
 	private byte[] buffer;
 	public static final int MIN_SIZE_FOR_DEFLATION = 90;
 	private boolean enabled = true;
@@ -90,7 +92,30 @@ public class Compressor {
 	 * @return number of bytes written  (negative number, if bytes are not deflated)
 	 */
 	public int deflateString2ByteArray(byte[] input, int inputOffset, int inputLength, byte[] bytes) {
+		return deflateString2ByteArray(input, inputOffset, inputLength, bytes, Deflater.BEST_COMPRESSION);
+	}
+
+	/**
+	 * compresses a string to an array of bytes, at the given level. Whatever the level, the result is inflated in the same way
+	 *
+	 * @param bytes array to write bytes to
+	 * @param level deflate level, 1 (fastest) to 9 (Deflater.BEST_COMPRESSION, which is what the other methods use)
+	 * @return number of bytes written  (negative number, if bytes are not deflated)
+	 */
+	public int deflateString2ByteArray(byte[] input, int inputOffset, int inputLength, byte[] bytes, int level) {
 		if (inputLength >= MIN_SIZE_FOR_DEFLATION) {
+			final Deflater deflater;
+			if (level == Deflater.BEST_COMPRESSION)
+				deflater = this.deflater;
+			else {
+				if (otherDeflater == null || otherLevel != level) {
+					if (otherDeflater != null)
+						otherDeflater.end();
+					otherDeflater = new Deflater(level, true);
+					otherLevel = level;
+				}
+				deflater = otherDeflater;
+			}
 			// Compress the bytes
 			deflater.setInput(input, inputOffset, inputLength);
 			deflater.finish();

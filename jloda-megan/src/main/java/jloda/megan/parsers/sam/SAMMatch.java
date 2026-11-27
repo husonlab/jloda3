@@ -346,6 +346,33 @@ public class SAMMatch implements jloda.megan.rma3.IMatch {
 	}
 
 	/**
+	 * computes the percent identity that getBlastAlignmentText reports, without building the text
+	 *
+	 * @return percent identity, or 0, if there is no alignment
+	 */
+	public float computePercentIdentity() {
+		if (mode != BlastMode.BlastX && mode != BlastMode.BlastP && mode != BlastMode.BlastN)
+			return 0;
+		final String[] aligned = computeAlignment(getSequence());
+		if (aligned[0].equals("No alignment"))
+			return 0;
+		final String midLine = aligned[1];
+		int identities = 0;
+		if (mode == BlastMode.BlastN) {
+			for (int i = 0; i < midLine.length(); i++) {
+				if (midLine.charAt(i) == '|')
+					identities++;
+			}
+		} else {
+			for (int i = 0; i < midLine.length(); i++) {
+				if (midLine.charAt(i) != '+' && midLine.charAt(i) != ' ')
+					identities++;
+			}
+		}
+		return 100f * identities / midLine.length();
+	}
+
+	/**
 	 * return a BlastNText alignment
 	 */
 	private String getBlastNAlignment(final Single<Float> percentIdentity) {
