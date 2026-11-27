@@ -81,6 +81,16 @@ public interface IMatchBlock {
 	 */
 	boolean isIgnore();
 
+	/**
+	 * is this match to be ignored when assigning the read in the named classification? A reader that filters
+	 * matches per classification, as the DAA reader does for long reads, answers per classification
+	 *
+	 * @param cName classification, or null for none in particular
+	 */
+	default boolean isIgnore(String cName) {
+		return isIgnore();
+	}
+
 	void setIgnore(boolean ignore);
 
 	/**

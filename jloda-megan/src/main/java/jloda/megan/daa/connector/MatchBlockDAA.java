@@ -186,6 +186,16 @@ public class MatchBlockDAA implements IMatchBlock {
 	}
 
 	/**
+	 * in long-read mode the reader filters the alignments by score per classification, see DAAParser.readQueryAndMatches
+	 */
+	@Override
+	public boolean isIgnore(String cName) {
+		if (matchRecord.getAliveMask() == -1)
+			return false; // not filtered
+		return !matchRecord.isAlive(cName == null ? -1 : daaParser.getHeader().getRefAnnotationIndex(cName));
+	}
+
+	/**
 	 * set the ignore status
 	 */
 	@Deprecated

@@ -111,6 +111,11 @@ public class MatchBlockWithLocationAdapter implements IMatchBlock, IMatchBlockWi
 		return matchBlock.isIgnore();
 	}
 
+	@Override
+	public boolean isIgnore(String cName) {
+		return matchBlock.isIgnore(cName);
+	}
+
 	public void setIgnore(boolean ignore) {
 		matchBlock.setIgnore(ignore);
 	}

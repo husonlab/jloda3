@@ -153,7 +153,7 @@ public class DAAConnector implements IConnector {
 		progressListener.setMaximum(maxProgress);
 
 		final Map<Integer, ListOfLongs>[] fName2ClassId2Location = new HashMap[cNames.length];
-		final Map<Integer, Float>[] fName2ClassId2Weight = new HashMap[cNames.length];
+		final Map<Integer, Double>[] fName2ClassId2Weight = new HashMap[cNames.length];
 		for (int i = 0; i < cNames.length; i++) {
 			fName2ClassId2Location[i] = new HashMap<>(10000);
 			fName2ClassId2Weight[i] = new HashMap<>(10000);
@@ -161,10 +161,10 @@ public class DAAConnector implements IConnector {
 
 		for (int i = 0; i < cNames.length; i++) {
 			final Map<Integer, ListOfLongs> classId2Location = fName2ClassId2Location[i];
-			final Map<Integer, Float> classId2weight = fName2ClassId2Weight[i];
+			final Map<Integer, Double> classId2weight = fName2ClassId2Weight[i];
 
 			for (Integer classId : updateItems.getClassIds(i)) {
-				classId2weight.put(classId, updateItems.getWeight(i, classId));
+				classId2weight.put(classId, updateItems.getExactWeight(i, classId));
 				final ListOfLongs positions = new ListOfLongs();
 				classId2Location.put(classId, positions);
 				if (updateItems.getWeight(i, classId) > 0) {

@@ -98,6 +98,15 @@ public class UpdateItemList extends LinkedList<UpdateItem> {
 		return Objects.requireNonNullElse(result, 0f);
 	}
 
+	/**
+	 * get the weighted size of a class as it was added up, without the rounding of getWeight
+	 *
+	 * @return size of class
+	 */
+	public double getExactWeight(int classificationId, int classId) {
+		return exactWeights[classificationId].getOrDefault(classId, 0d);
+	}
+
 	private void setWeight(int classificationId, int classId, double weight) {
 		this.exactWeights[classificationId].put(classId, weight);
 		this.weights[classificationId].put(classId, (float) weight);

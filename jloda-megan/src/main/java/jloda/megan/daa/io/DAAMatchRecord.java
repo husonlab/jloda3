@@ -35,6 +35,9 @@ public class DAAMatchRecord {
 
 	private int subjectId, totalSubjectLen, score, queryBegin, subjectBegin, frame, translatedQueryBegin, translatedQueryLen, subjectLen, len, identities, mismatches, gapOpenings;
 	private int frameShiftAdjustmentForBlastXMode; // added to accommodate frame shift counts in DAA files generated from MAF files
+	// long reads only: bit 0 is set if this alignment passed the reader's score filter among all alignments of the
+	// read, bit f+1 if it passed among those with an id in classification f of the file. All set means no filter
+	private int aliveMask = -1;
 
 	private byte[] subjectName;
 
@@ -47,6 +50,23 @@ public class DAAMatchRecord {
 		this.queryRecord = queryRecord;
 		this.daaParser = queryRecord.getDaaParser();
 		this.daaHeader = daaParser.getHeader();
+	}
+
+	public int getAliveMask() {
+		return aliveMask;
+	}
+
+	public void setAliveMask(int aliveMask) {
+		this.aliveMask = aliveMask;
+	}
+
+	/**
+	 * did this alignment pass the reader's score filter for long reads?
+	 *
+	 * @param refAnnotationIndex index of a classification of the file, or -1 for the filter among all alignments
+	 */
+	public boolean isAlive(int refAnnotationIndex) {
+		return (aliveMask & (1 << (refAnnotationIndex + 1))) != 0;
 	}
 
 	/**

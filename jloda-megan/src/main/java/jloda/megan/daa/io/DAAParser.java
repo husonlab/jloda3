@@ -346,10 +346,10 @@ public class DAAParser {
 					}
 				}
 			} else {
-				intervalTree.clear();
 				intervalCountMap.clear();
 
-				final var alive = new HashSet<Interval<DAAMatchRecord>>();
+				// the alignments that pass the two tests that do not involve the score, in the order of the file
+				final var candidates = new ArrayList<Interval<DAAMatchRecord>>();
 
 				while (inputBuffer.getPosition() < inputBuffer.size()) {
 					final var matchRecord = new DAAMatchRecord(queryRecord);
@@ -370,38 +370,30 @@ public class DAAParser {
 					if (interval.getStart() > 10 && interval.getEnd() < queryRecord.getQueryLength() - 10 && matchRecord.getSubjectLen() < 0.8 * matchRecord.getTotalSubjectLen())
 						continue; // skip mini alignment that are not at the beginning or end of the read
 
-					var covered = false;
-
-					for (var other : intervalTree.getIntervals(interval)) {
-						if (alive.contains(other)) {
-							if (interval.overlap(other) >= 0.5 * interval.length() && interval.getData().getScore() < 0.95 * other.getData().getScore()) {
-								covered = true;
-								break;
-							} else if (interval.overlap(other) >= 0.5 * other.length() && other.getData().getScore() < 0.95 * interval.getData().getScore()) {
-								alive.remove(other);
-							}
-						}
-					}
-					if (!covered) {
-						alive.add(interval);
-						intervalTree.add(interval);
-					}
+					matchRecord.setAliveMask(0);
+					candidates.add(interval);
 				}
 
-				numberOfMatches = alive.size();
+				// An alignment is dropped when one that covers half of it scores more than 5 % better. Until 11.2026
+				// this was decided once, among all alignments, so a well-scoring reference without an id in some
+				// classification removed the annotated ones below it and the read got no class there. Now it is
+				// decided among all alignments (bit 0) and again, for each classification of the file, among the
+				// alignments that have an id in it (bit f+1); an alignment is kept if it survives any of these
+				markAlive(candidates, -1);
+				for (var f = 0; f < header.getNumberOfRefAnnotations(); f++)
+					markAlive(candidates, f);
+
+				candidates.removeIf(interval -> interval.getData().getAliveMask() == 0);
+				candidates.sort(Interval::compareCoordinatesTo); // stable, so file order among equal coordinates
+
+				numberOfMatches = candidates.size();
 
 				if (matchRecords == null || numberOfMatches >= matchRecords.length) {
 					matchRecords = new DAAMatchRecord[numberOfMatches];
 				}
 
-				{
-					int i = 0;
-					for (var interval : intervalTree.getAllIntervals(true)) {
-						if (alive.contains(interval))
-							matchRecords[i++] = interval.getData();
-					}
-				}
-
+				for (var i = 0; i < numberOfMatches; i++)
+					matchRecords[i] = candidates.get(i).getData();
 			}
 		}
 
@@ -411,6 +403,43 @@ public class DAAParser {
 			return new Pair<>(queryRecord, usedMatchRecords);
 		} else
 			return new Pair<>(queryRecord, new DAAMatchRecord[0]);
+	}
+
+	/**
+	 * the score filter for long reads: among the given alignments, or among those of them that have an id in
+	 * one classification, an alignment is not alive if one that is alive overlaps at least half of it and it
+	 * scores less than 95 % of that one. Sets the bit of the alignments that are alive at the end.
+	 *
+	 * @param refAnnotationIndex index of a classification of the file, or -1 for all alignments
+	 */
+	private void markAlive(ArrayList<Interval<DAAMatchRecord>> candidates, int refAnnotationIndex) {
+		intervalTree.clear();
+		final var alive = new HashSet<Interval<DAAMatchRecord>>();
+
+		for (var interval : candidates) {
+			if (refAnnotationIndex >= 0 && header.getRefAnnotation(refAnnotationIndex, interval.getData().getSubjectId()) <= 0)
+				continue;
+
+			var covered = false;
+
+			for (var other : intervalTree.getIntervals(interval)) {
+				if (alive.contains(other)) {
+					if (interval.overlap(other) >= 0.5 * interval.length() && interval.getData().getScore() < 0.95 * other.getData().getScore()) {
+						covered = true;
+						break;
+					} else if (interval.overlap(other) >= 0.5 * other.length() && other.getData().getScore() < 0.95 * interval.getData().getScore()) {
+						alive.remove(other);
+					}
+				}
+			}
+			if (!covered) {
+				alive.add(interval);
+				intervalTree.add(interval);
+			}
+		}
+		final var bit = 1 << (refAnnotationIndex + 1);
+		for (var interval : alive)
+			interval.getData().setAliveMask(interval.getData().getAliveMask() | bit);
 	}
 
 	/**

@@ -100,6 +100,15 @@ public class AccessClassificationsDAA {
 							classificationBlock.setSum(classId, ins.readInt());
 							ins.skipBytes(8); // skip offset
 						}
+						// weights that do not fit the int of an entry follow the entries, see ModifyClassificationsDAA
+						final long keyEnd = keyBase + daaHeader.getBlockSize(i);
+						if (ins.getPosition() + 8 <= keyEnd && ins.readInt() == ModifyClassificationsDAA.LARGE_WEIGHTS_MAGIC_NUMBER) {
+							final int numberOfLargeWeights = ins.readInt();
+							for (int n = 0; n < numberOfLargeWeights && ins.getPosition() + 12 <= keyEnd; n++) {
+								final int classId = ins.readInt();
+								classificationBlock.setWeightedSum(classId, ins.readLong());
+							}
+						}
 						return classificationBlock;
 					}
 				}
