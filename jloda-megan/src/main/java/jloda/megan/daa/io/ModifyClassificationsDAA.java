@@ -41,11 +41,52 @@ public class ModifyClassificationsDAA {
 
 
 	/**
-	 * update the classifications
+	 * update the classifications. The aux data is kept. If this fails, then the file is left without any classifications, but with
+	 * its aux data, so that it can be reanalyzed
 	 */
 	public static void saveClassifications(DAAHeader header, String[] cNames, Map<Integer, ListOfLongs>[] fName2ClassId2Location, Map<Integer, Double>[] fName2ClassId2Weight) throws IOException {
-		DAAModifier.removeMEGANClassificationData(header);
+		final byte[] auxData = DAAParser.getBlock(header, BlockType.megan_aux_data);
 
+		// until all is written, the file does not count as meganized. Should the program be killed, then the parameters
+		// are lost, and the file must not be reanalyzed using the default ones
+		final int meganVersion = header.getReserved3();
+		header.setReserved3(0);
+		try {
+			DAAModifier.removeMEGANClassificationData(header);
+		} catch (IOException ex) {
+			header.setReserved3(meganVersion);
+			throw ex;
+		}
+
+		try {
+			writeClassifications(header, cNames, fName2ClassId2Location, fName2ClassId2Weight);
+			finish(header, auxData, meganVersion);
+		} catch (Throwable ex) {
+			try {
+				header.setReserved3(0);
+				DAAModifier.removeMEGANClassificationData(header);
+				finish(header, auxData, meganVersion);
+			} catch (IOException | RuntimeException ex2) {
+				ex.addSuppressed(ex2);
+			}
+			throw ex;
+		}
+	}
+
+	/**
+	 * puts back the aux data and the MEGAN version, behind whatever classifications the header lists
+	 */
+	private static void finish(DAAHeader header, byte[] auxData, int meganVersion) throws IOException {
+		header.setReserved3(meganVersion);
+		if (auxData != null)
+			DAAModifier.appendBlocks(header, BlockType.megan_aux_data, new byte[][]{auxData}, new int[]{auxData.length});
+		else {
+			header.save();
+			DAAModifier.removeBytesAfterLastBlock(header);
+		}
+	}
+
+	private static void writeClassifications(DAAHeader header, String[] cNames, Map<Integer, ListOfLongs>[] fName2ClassId2Location, Map<Integer, Double>[] fName2ClassId2Weight) throws IOException {
 		for (int c = 0; c < cNames.length; c++) {
 			final String cName = cNames[c];
 
@@ -92,7 +133,8 @@ public class ModifyClassificationsDAA {
 				}
 			}
 
-			DAAModifier.appendBlocks(header,
+			// what is left of the previous classes is not cut off yet: on a full disk, its space is needed for those still to come
+			DAAModifier.writeBlocks(header,
 					new BlockType[]{BlockType.megan_classification_key_block, BlockType.megan_classification_dump_block},
 					new byte[][]{outputStreamClassKeys.getBytes(), outputStreamClassReadLocationsDump.getBytes()},
 					new int[]{outputStreamClassKeys.size(), outputStreamClassReadLocationsDump.size()});

@@ -25,9 +25,9 @@ import jloda.util.StringUtils;
 import jloda.megan.classification.Classification;
 import jloda.megan.io.FileInputStreamAdapter;
 import jloda.megan.io.FileRandomAccessReadOnlyAdapter;
-import jloda.megan.io.FileRandomAccessReadWriteAdapter;
 
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -554,10 +554,11 @@ public class DAAHeader {
 	}
 
 	/**
-	 * save the header of a DAA file and all reference names
+	 * save the header of a DAA file and all reference names. It is written in one piece, so that the file is not left with half of it
 	 */
 	public void save() throws IOException {
-		try (OutputWriterLittleEndian outs = new OutputWriterLittleEndian(new FileRandomAccessReadWriteAdapter(fileName, "rw"))) {
+		final ByteOutputStream bytes = new ByteOutputStream(4096);
+		try (OutputWriterLittleEndian outs = new OutputWriterLittleEndian(bytes)) {
 			outs.writeLong(magicNumber);
 			outs.writeLong(version);
 
@@ -594,6 +595,9 @@ public class DAAHeader {
 			for (byte a : blockTypeRank) {
 				outs.write(a);
 			}
+		}
+		try (RandomAccessFile raf = new RandomAccessFile(fileName, "rw")) {
+			raf.write(bytes.getBytes(), 0, bytes.size());
 		}
 	}
 

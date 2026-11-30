@@ -24,6 +24,7 @@ import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.Deflater;
 
@@ -54,6 +55,21 @@ public class OutputWriter implements IOutputWriter, IInputReaderOutputWriter {
 	public OutputWriter(File file, boolean append) throws IOException {
 		this.outs = new BufferedOutputStream(new FileOutputStream(file, append), BUFFER_SIZE);
 		position = file.length();
+	}
+
+	/**
+	 * constructor. Writes over an existing file from the given position on, does not cut off what follows
+	 */
+	public OutputWriter(File file, long position) throws IOException {
+		final RandomAccessFile raf = new RandomAccessFile(file, "rw");
+		try {
+			raf.seek(position);
+			this.outs = new BufferedOutputStream(new FileOutputStream(raf.getFD()), BUFFER_SIZE); // closing this also closes raf
+		} catch (IOException ex) {
+			raf.close();
+			throw ex;
+		}
+		this.position = position;
 	}
 
 	/**
