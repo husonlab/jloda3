@@ -44,9 +44,9 @@ public class ProgramProperties extends jloda.util.ProgramProperties {
 	static {
 		try {
 			defaultFontFX = javafx.scene.text.Font.font("Arial", 12);
-			Locale.setDefault(new Locale("en", "US"));
-		} catch (Exception ignored) {
+		} catch (Throwable ignored) { // an Error, too: on Linux without Pango, JavaFX cannot load its font library
 		}
+		Locale.setDefault(new Locale("en", "US"));
 	}
 
 	static private final ObservableList<Image> programIconsFX = FXCollections.observableArrayList();
