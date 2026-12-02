@@ -1,6 +1,7 @@
 module jloda_core {
 	requires java.desktop;
 
+	exports jloda.commands;
 	exports jloda.graph;
 	exports jloda.graph.io;
 	exports jloda.graph.algorithms;

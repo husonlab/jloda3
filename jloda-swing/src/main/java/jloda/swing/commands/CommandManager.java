@@ -20,6 +20,7 @@
 
 package jloda.swing.commands;
 
+import jloda.commands.CommandInterpreter;
 import jloda.swing.director.IDirectableViewer;
 import jloda.swing.director.IDirector;
 import jloda.util.Basic;
@@ -152,19 +153,7 @@ public class CommandManager {
                 name = command.getName();
             name2Command.put(name, command);
 
-            String startsWith = command.getStartsWith();
-            if (startsWith != null) {
-                final ICommand prev = startsWith2Command.get(startsWith);
-                if (prev != null) {
-                    if (prev.getClass().isAssignableFrom(command.getClass())) // command extends prev
-                    {
-                    } else if (command.getClass().isAssignableFrom(prev.getClass())) // prev extends command
-                    {
-                        startsWith2Command.put(startsWith, command);
-                    }
-                } else
-                    startsWith2Command.put(startsWith, command);
-            }
+            CommandInterpreter.register(startsWith2Command, command);
             this.commands.add(command);
         }
     }
@@ -182,47 +171,7 @@ public class CommandManager {
      * execute a stream of commands
      */
     public void execute(NexusStreamParser np) throws IOException {
-        while (np.peekNextToken() != NexusStreamParser.TT_EOF) {
-            if (np.peekMatchIgnoreCase(";")) {
-                np.matchIgnoreCase(";"); // skip empty command
-            } else {
-                boolean found = false;
-                for (ICommand command : startsWith2Command.values()) {
-                    // System.err.println("trying " + Basic.getShortName(command.getClass()));
-                    if (command.getStartsWith() != null && np.peekMatchIgnoreCase(command.getStartsWith())) {
-                        try {
-                            if (command.getName() != null && command.getName().equals("Undo"))
-                                undoCommand = null;
-                            else
-                                undoCommand = command.getUndo();
-                            command.apply(np);
-                        } catch (CanceledException e) {
-                            // System.err.println("USER canceled");
-                            throw e;
-                        } catch (Exception e) {
-                            Basic.caught(e);
-                            System.err.println("Command usage: " + command.getSyntax() + " - " + command.getDescription());
-                            throw new IOException(e.getMessage());
-                        }
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    if (returnOnCommandNotFound) {
-                        String command = np.getWordRespectCase();
-                        System.err.println("Failed to parse command: " + command + " " + StringUtils.toString(np.getTokensRespectCase(null, ";"), " "));
-                        String similar = getUsageStartsWith(command);
-                        if (similar.length() > 0) {
-                            System.err.println("Similar commands:");
-                            System.err.print(similar);
-                        }
-                        return;
-                    } else
-                        System.err.println("Failed to parse command: '" + np.getWordRespectCase() + "'");
-                }
-            }
-        }
+        CommandInterpreter.execute(np, startsWith2Command.values(), commands, returnOnCommandNotFound, undo -> undoCommand = undo);
     }
 
     /**
@@ -430,32 +379,7 @@ public class CommandManager {
      * @return usage
      */
     public String getUsage(Set<String> keywords) {
-        SortedSet<String> lines = new TreeSet<>();
-        for (ICommand command : commands) {
-            if (command.getSyntax() != null) {
-                boolean ok = keywords == null || keywords.size() == 0;
-                if (!ok) {
-                    for (String keyword : keywords) {
-                        if (command.getSyntax().toLowerCase().contains(keyword.toLowerCase())) {
-                            ok = true;
-                            break;
-                        }
-                        if (command.getDescription() != null && command.getDescription().toLowerCase().contains(keyword.toLowerCase())) {
-                            ok = true;
-                            break;
-                        }
-                    }
-                }
-                if (ok)
-                    lines.add(command.getSyntax() + " - " + command.getDescription() + "\n");
-            }
-        }
-        StringBuilder buf = new StringBuilder();
-
-        for (String line : lines) {
-            buf.append(line);
-        }
-        return buf.toString();
+        return CommandInterpreter.getUsage(commands, keywords);
     }
 
     /**
@@ -464,18 +388,7 @@ public class CommandManager {
      * @return usage
      */
     public String getUsageStartsWith(String name) {
-        final SortedSet<String> lines = new TreeSet<>();
-        for (ICommand command : commands) {
-            String syntaxString = command.getSyntax();
-            if (syntaxString != null && syntaxString.trim().toLowerCase().startsWith(name))
-                lines.add(syntaxString + " - " + command.getDescription() + "\n");
-        }
-        StringBuilder buf = new StringBuilder();
-
-        for (String line : lines) {
-            buf.append(line);
-        }
-        return buf.toString();
+        return CommandInterpreter.getUsageStartsWith(commands, name);
     }
 
 

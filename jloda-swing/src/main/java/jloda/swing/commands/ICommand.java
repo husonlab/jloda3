@@ -20,18 +20,19 @@
 
 package jloda.swing.commands;
 
+import jloda.commands.ICommandCore;
 import jloda.swing.director.IDirectableViewer;
 import jloda.swing.director.IDirector;
-import jloda.util.parse.NexusStreamParser;
 
 import javax.swing.*;
 import java.awt.event.ActionEvent;
 
 /**
- * basic command interface
+ * basic command interface. The toolkit-neutral part (name, syntax, apply) is inherited from ICommandCore,
+ * this adds what is needed to present a command in a Swing user interface
  * Daniel Huson, 5.2010
  */
-public interface ICommand {
+public interface ICommand extends ICommandCore {
 	/**
 	 * set the director
 	 */
@@ -55,34 +56,6 @@ public interface ICommand {
 	CommandManager getCommandManager();
 
 	/**
-	 * get the name to be used as a menu label
-	 *
-	 * @return name
-	 */
-	String getName();
-
-	/**
-	 * get an alternative name used to identify this command
-	 *
-	 * @return name
-	 */
-	String getAltName();
-
-	/**
-	 * initial tokens used to identify the command
-	 *
-	 * @return first tokens
-	 */
-	String getStartsWith();
-
-	/**
-	 * get description to be used as a tooltip
-	 *
-	 * @return description
-	 */
-	String getDescription();
-
-	/**
 	 * get icon to be used in menu or button
 	 *
 	 * @return icon
@@ -97,42 +70,9 @@ public interface ICommand {
 	KeyStroke getAcceleratorKey();
 
 	/**
-	 * get command-line syntax. First two tokens are used to identify the command
-	 *
-	 * @return usage
-	 */
-	String getSyntax();
-
-	/**
 	 * action to be performed
 	 */
 	void actionPerformed(ActionEvent ev);
-
-	/**
-	 * is this a critical command that can only be executed when no other command is running?
-	 *
-	 * @return true, if critical
-	 */
-	boolean isCritical();
-
-	/**
-	 * is the command currently applicable? Used to set enable state of command
-	 *
-	 * @return true, if command can be applied
-	 */
-	boolean isApplicable();
-
-	/**
-	 * parses the given command and executes it
-	 */
-	void apply(NexusStreamParser np) throws Exception;
-
-	/**
-	 * gets the command needed to undo this command
-	 *
-	 * @return undo command
-	 */
-	String getUndo();
 
 	/**
 	 * sets the  viewer
@@ -145,7 +85,6 @@ public interface ICommand {
 	 * @return viewer
 	 */
 	IDirectableViewer getViewer();
-
 
 	/**
 	 * sets the viewer in the case that the viewer is not an  IDirectableViewer
@@ -164,12 +103,10 @@ public interface ICommand {
 	 */
 	int getAutoRepeatInterval();
 
-
 	/**
 	 * set  the autorepeat interval. 0 means no autorepeat
 	 */
 	void setAutoRepeatInterval(int autoRepeatInterval);
-
 
 	/**
 	 * Action to be performed in case of autorepeat

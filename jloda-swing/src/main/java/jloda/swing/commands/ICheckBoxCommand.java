@@ -20,21 +20,11 @@
 
 package jloda.swing.commands;
 
+import jloda.commands.ICheckBoxCommandCore;
+
 /**
  * Checkbox command
  * Daniel Huson, 5.2010
  */
-public interface ICheckBoxCommand extends ICommand {
-
-	/**
-	 * this is currently selected?
-	 *
-	 * @return selected
-	 */
-	boolean isSelected();
-
-	/**
-	 * set the selected status of this command
-	 */
-	void setSelected(boolean selected);
+public interface ICheckBoxCommand extends ICommand, ICheckBoxCommandCore {
 }

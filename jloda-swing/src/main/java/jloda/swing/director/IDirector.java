@@ -20,26 +20,17 @@
 
 package jloda.swing.director;
 
+import jloda.commands.IDirectorCore;
 import jloda.swing.commands.CommandManager;
-import jloda.util.CanceledException;
 
 import java.awt.*;
 
 /**
- * director interface
+ * director interface. The toolkit-neutral part (executing a command, the state of the project) is inherited
+ * from IDirectorCore, this adds what refers to Swing viewers and command managers
  * Daniel Huson, 3.2007
  */
-public interface IDirector {
-	// update targets
-	String ALL = "ALL";
-	String TITLE = "TITLE";
-	String ENABLE_STATE = "enable_state";
-
-	/**
-	 * execute a command
-	 */
-	void execute(String command);
-
+public interface IDirector extends IDirectorCore {
 	/**
 	 * execute a command using the provided command manager
 	 */
@@ -51,21 +42,9 @@ public interface IDirector {
 	void execute(String command, CommandManager commandManager, Component parent);
 
 	/**
-	 * execute a command
-	 */
-	boolean executeImmediately(String command);
-
-	/**
 	 * execute a command using the provided command manager
 	 */
 	boolean executeImmediately(String command, CommandManager commandManager);
-
-	/**
-	 * update viewers
-	 *
-	 * @param what update target
-	 */
-	void notifyUpdateViewer(String what);
 
 	/**
 	 * adds a viewer
@@ -78,37 +57,6 @@ public interface IDirector {
 	void removeViewer(IDirectableViewer viewer);
 
 	/**
-	 * get the project title
-	 *
-	 * @return title
-	 */
-	String getTitle();
-
-	/**
-	 * set the dirty flag
-	 */
-	void setDirty(boolean dirty);
-
-	/**
-	 * get the dirty flag
-	 *
-	 * @return dirty
-	 */
-	boolean getDirty();
-
-	/**
-	 * set the project id
-	 */
-	void setID(int id);
-
-	/**
-	 * get the project id
-	 *
-	 * @return id
-	 */
-	int getID();
-
-	/**
 	 * gets the main viewer associated with this director
 	 *
 	 * @return main viewer
@@ -116,28 +64,9 @@ public interface IDirector {
 	IMainViewer getMainViewer();
 
 	/**
-	 * close this director
-	 */
-	void close() throws CanceledException;
-
-	/**
-	 * tell  directed viewers to lock input
-	 */
-	void notifyLockInput();
-
-	/**
-	 * tell directed viewers to unlock input
-	 */
-	void notifyUnlockInput();
-
-	/**
 	 * returns a viewer of the given class
 	 *
 	 * @return viewer of the given class, or null
 	 */
 	IDirectableViewer getViewerByClass(Class aClass);
-
-	boolean isInternalDocument();
-
-	void setInternalDocument(boolean isInternalDocument);
 }
