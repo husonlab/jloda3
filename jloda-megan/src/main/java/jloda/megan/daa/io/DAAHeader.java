@@ -203,12 +203,29 @@ public class DAAHeader {
 				ins.skip(getLocationOfBlockInFile(getRefNamesBlockIndex()));
 				initializeReferences((int) getDbSeqsUsed(), loadOnDemand);
 
+				// read in blocks: with hundreds of millions of references, a call per byte or per number takes most of a minute
+				final byte[] block = new byte[BLOCK_SIZE];
+				int blockLength = 0; // number of bytes in the block
+				int blockPos = 0; // next byte of the block to look at
 				if (loadOnDemand) { // load on demand
+					long blockStart = ins.getPosition(); // position in the file of the first byte of the block
 					for (int r = 0; r < getDbSeqsUsed(); r++) {
 						if ((r & (referenceLocationChunkSize - 1)) == 0) {
-							referenceLocations[r >>> referenceLocationChunkBits] = ins.getPosition();
+							referenceLocations[r >>> referenceLocationChunkBits] = blockStart + blockPos;
 						}
-						ins.skipNullTerminatedBytes();
+						while (true) { // skip to behind the null that ends the name
+							while (blockPos < blockLength && block[blockPos] != 0)
+								blockPos++;
+							if (blockPos < blockLength) {
+								blockPos++;
+								break;
+							}
+							blockStart += blockLength;
+							blockLength = ins.read_available(block, 0, block.length);
+							blockPos = 0;
+							if (blockLength <= 0)
+								throw new IOException("loadReferences(): failed (EOF)");
+						}
 					}
 				} else { // load all now
 					for (int r = 0; r < getDbSeqsUsed(); r++) {
@@ -216,8 +233,22 @@ public class DAAHeader {
 					}
 				}
 				initializeRefLengths((int) getDbSeqsUsed());
-				for (int i = 0; i < getDbSeqsUsed(); i++) {
-					setRefLength(i, ins.readInt());
+				// the lengths follow the names; the block may hold the first of them
+				int i = 0;
+				while (i < getDbSeqsUsed()) {
+					while (blockLength - blockPos >= 4 && i < getDbSeqsUsed()) {
+						setRefLength(i++, readIntLittleEndian(block, blockPos));
+						blockPos += 4;
+					}
+					if (i < getDbSeqsUsed()) { // keep what is left of a number and fill up
+						final int rest = blockLength - blockPos;
+						System.arraycopy(block, blockPos, block, 0, rest);
+						final int count = ins.read_available(block, rest, block.length - rest);
+						if (count <= 0)
+							throw new IOException("loadReferences(): failed (EOF)");
+						blockLength = rest + count;
+						blockPos = 0;
+					}
 				}
 			}
 		}
@@ -272,13 +303,37 @@ public class DAAHeader {
 					if (refAnnotationNames[numberOfRefAnnotations].equals(Classification.Taxonomy))
 						refAnnotationIndexForTaxonomy = numberOfRefAnnotations;
 					int[] annotations = refAnnotations[numberOfRefAnnotations] = new int[getNumberOfReferences()];
-					for (int i = 0; i < getNumberOfReferences(); i++) {
-						annotations[i] = ins.readInt();
+					// read in blocks, see loadReferences
+					final byte[] block = new byte[BLOCK_SIZE];
+					int blockLength = 0;
+					int blockPos = 0;
+					int i = 0;
+					while (i < annotations.length) {
+						while (blockLength - blockPos >= 4 && i < annotations.length) {
+							annotations[i++] = readIntLittleEndian(block, blockPos);
+							blockPos += 4;
+						}
+						if (i < annotations.length) { // keep what is left of a number and fill up, but do not read beyond this block of the file
+							final int rest = blockLength - blockPos;
+							System.arraycopy(block, blockPos, block, 0, rest);
+							final long wanted = 4L * (annotations.length - i) - rest;
+							final int count = ins.read_available(block, rest, (int) Math.min(block.length - rest, wanted));
+							if (count <= 0)
+								throw new IOException("loadRefAnnotations(): failed (EOF)");
+							blockLength = rest + count;
+							blockPos = 0;
+						}
 					}
 					numberOfRefAnnotations++;
 				}
 			}
 		}
+	}
+
+	private static final int BLOCK_SIZE = 1 << 20; // 1 MB, a multiple of 4
+
+	private static int readIntLittleEndian(byte[] bytes, int pos) {
+		return (((int) bytes[pos] & 0xFF)) | (((int) bytes[pos + 1] & 0xFF) << 8) | (((int) bytes[pos + 2] & 0xFF) << 16) | (((int) bytes[pos + 3]) << 24);
 	}
 
 	public String getFileName() {
