@@ -228,8 +228,26 @@ public class DAAHeader {
 						}
 					}
 				} else { // load all now
+					byte[] name = new byte[1024];
 					for (int r = 0; r < getDbSeqsUsed(); r++) {
-						setReference(r, ins.readNullTerminatedBytes().getBytes());
+						int length = 0;
+						while (true) {
+							if (blockPos == blockLength) {
+								blockLength = ins.read_available(block, 0, block.length);
+								blockPos = 0;
+								if (blockLength <= 0)
+									throw new IOException("loadReferences(): failed (EOF)");
+							}
+							final byte letter = block[blockPos++];
+							if (letter == 0)
+								break;
+							if (letter == -1) // as InputReaderLittleEndian.readNullTerminatedBytes
+								throw new IOException("readNullTerminatedBytes(): failed (EOF)");
+							if (length == name.length)
+								name = java.util.Arrays.copyOf(name, 2 * length);
+							name[length++] = letter;
+						}
+						setReference(r, toReferenceBytes(name, length));
 					}
 				}
 				initializeRefLengths((int) getDbSeqsUsed());
@@ -331,6 +349,22 @@ public class DAAHeader {
 	}
 
 	private static final int BLOCK_SIZE = 1 << 20; // 1 MB, a multiple of 4
+
+	/**
+	 * the bytes of a reference name, as InputReaderLittleEndian.readNullTerminatedBytes().getBytes() gives them: a
+	 * name of ASCII letters as it is in the file, any other byte as a char and then in the default encoding
+	 */
+	private static byte[] toReferenceBytes(byte[] name, int length) {
+		for (int i = 0; i < length; i++) {
+			if (name[i] < 0) {
+				final StringBuilder buf = new StringBuilder(length);
+				for (int j = 0; j < length; j++)
+					buf.append((char) name[j]);
+				return buf.toString().getBytes();
+			}
+		}
+		return java.util.Arrays.copyOf(name, length);
+	}
 
 	private static int readIntLittleEndian(byte[] bytes, int pos) {
 		return (((int) bytes[pos] & 0xFF)) | (((int) bytes[pos + 1] & 0xFF) << 8) | (((int) bytes[pos + 2] & 0xFF) << 16) | (((int) bytes[pos + 3]) << 24);
