@@ -445,6 +445,9 @@ public class SaveToTikZ {
 				case '_' -> buf.append("\\_");
 				case '%' -> buf.append("\\%");
 				case '~' -> buf.append("\\textasciitilde{}");
+				case '<' -> buf.append("\\textless{}");
+				case '>' -> buf.append("\\textgreater{}");
+				case '|' -> buf.append("\\textbar{}");
 				default -> buf.append(ch);
 			}
 		}

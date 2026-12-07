@@ -153,7 +153,7 @@ public class SaveToSVG {
 						var width = computeFinalWidth(root, pane, pane.getWidth());
 						var height = computeFinalHeight(root, pane, pane.getHeight());
 						var location = root.screenToLocal(pane.localToScreen(0, 0));
-						var format = " fill=\"%s\"".formatted(asSvgColor(color));
+						var format = asSvgPaint("fill", color);
 						{
 							double screenAngle = getAngleOnScreen(node);
 							if ((screenAngle % 360.0) != 0) {
@@ -557,7 +557,7 @@ public class SaveToSVG {
 		if (font.getName().contains(" Bold"))
 			buf.append(" font-weight=\"bold\"");
 		if (textFill instanceof Color color && color != Color.TRANSPARENT)
-			buf.append(" fill=\"%s\"".formatted(asSvgColor(color)));
+			buf.append(asSvgPaint("fill", color));
 		if ((angle % 360.0) != 0) {
 			buf.append(" transform=\"rotate(%.1f %.2f %.2f)\"".formatted(angle, x, y));
 		}
@@ -604,17 +604,30 @@ public class SaveToSVG {
 		return hexColor;
 	}
 
+	/**
+	 * a paint attribute, with the alpha as a separate opacity attribute: SVG 1.1 renderers, such as the
+	 * one used for PDF export, do not read {@code #RRGGBBAA} and draw such a color as black
+	 *
+	 * @param attribute fill or stroke
+	 */
+	public static String asSvgPaint(String attribute, Color color) {
+		var buf = new StringBuilder(" %s=\"%s\"".formatted(attribute, asSvgColorRGB(color)));
+		if (color.getOpacity() < 1.0)
+			buf.append(" %s-opacity=\"%.3f\"".formatted(attribute, color.getOpacity()));
+		return buf.toString();
+	}
+
 	public static String createFormattingAndTransformString(Node root, Node node, double scaleFactor) {
 		var buf = new StringBuilder();
 		if (node instanceof Shape shape) {
 			var stroke = shape.getStroke();
 			if (stroke instanceof Color color && stroke != Color.TRANSPARENT)
-				buf.append(" stroke=\"%s\"".formatted(asSvgColor(color)));
+				buf.append(asSvgPaint("stroke", color));
 			else
 				buf.append(" stroke=\"none\"");
 			var fill = shape.getFill();
 			if (fill instanceof Color color && color != Color.TRANSPARENT)
-				buf.append(" fill=\"%s\"".formatted(asSvgColor(color)));
+				buf.append(asSvgPaint("fill", color));
 			else
 				buf.append(" fill=\"none\"");
 			buf.append(" stroke-width=\"%.2f\"".formatted(scaleFactor * shape.getStrokeWidth()));
