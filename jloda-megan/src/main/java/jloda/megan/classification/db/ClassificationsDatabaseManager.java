@@ -60,6 +60,12 @@ public class ClassificationsDatabaseManager {
 	public static Runnable afterClassificationsRegistered = null;
 
 	/**
+	 * if set, every classification database that is opened is passed through this: an application can add
+	 * classifications of its own to it. Not set, nothing changes
+	 */
+	public static java.util.function.UnaryOperator<IClassificationsDatabase> decorator = null;
+
+	/**
 	 * opens the classification database at the given file, verifying that it is a MEGAN classification database
 	 *
 	 * @param dbFile the SQLite classification database file
@@ -70,7 +76,8 @@ public class ClassificationsDatabaseManager {
 		if (dbFile == null || !dbFile.canRead())
 			throw new IOException("File not found or not readable: " + dbFile);
 		try {
-			return new LoadClassifications(dbFile.getPath());
+			final IClassificationsDatabase db = new LoadClassifications(dbFile.getPath());
+			return decorator != null ? decorator.apply(db) : db;
 		} catch (SQLException e) {
 			throw new IOException("Failed to open classification database '" + dbFile + "': " + e.getMessage(), e);
 		}
