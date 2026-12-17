@@ -35,7 +35,7 @@ public class ClassificationsCompatibility {
 	 * the outcome of a compatibility comparison
 	 */
 	public enum Status {
-		/** the file carries no classification stamp (e.g. an older, pre-feature meganized file) */
+		/** the file carries no classification stamp: it was written by MEGAN 6 or 7, or has not been classified */
 		UNKNOWN,
 		/** the file was meganized with the database currently in use */
 		MATCH,
@@ -58,7 +58,7 @@ public class ClassificationsCompatibility {
 		 * should this result be surfaced to the user as a warning?
 		 */
 		public boolean isWarning() {
-			return status == Status.MISMATCH;
+			return status == Status.MISMATCH || status == Status.UNKNOWN;
 		}
 	}
 
@@ -73,7 +73,10 @@ public class ClassificationsCompatibility {
 		final var currentName = (currentDb != null ? currentDb.getName() : IClassificationsDatabase.UNNAMED);
 
 		if (fileDatabase == null || fileDatabase.isBlank())
-			return new Result(Status.UNKNOWN, fileDatabase, currentName, null);
+			return new Result(Status.UNKNOWN, fileDatabase, currentName,
+					"This file does not record which classification database it was computed with; it was probably written\n"
+					+ "by an earlier version of MEGAN. Its taxonomic and functional classes may not be those of the current\n"
+					+ "database '" + currentName + "'. To be sure, compute the file again from the alignments.");
 
 		if (fileDatabase.equals(currentName))
 			return new Result(Status.MATCH, fileDatabase, currentName, null);
