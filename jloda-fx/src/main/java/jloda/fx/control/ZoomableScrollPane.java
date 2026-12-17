@@ -145,6 +145,10 @@ public class ZoomableScrollPane extends ScrollPane {
 			outerNode.setOnScroll(e -> {
 				if (ZoomableScrollPane.this.isAllowZoom() && (!isRequireShiftOrControlToZoom() || e.isShiftDown() || e.isControlDown())) {
 					e.consume();
+					// an event that scrolls by nothing must not zoom. On Linux, JavaFX passes a smooth-scroll event of
+					// GTK on with both amounts 0, and that was taken here for a scroll down: the view only zoomed out
+					if (e.getDeltaX() == 0 && e.getDeltaY() == 0)
+						return;
 					final double factorX;
 					final double factorY;
 
