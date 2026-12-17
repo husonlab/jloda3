@@ -219,6 +219,10 @@ public final class WindowNotifications {
 			default -> MaterialIcons.info;
 		}, "-fx-font-size: 20; -fx-text-fill: white;");
 		icon.setMouseTransparent(true);
+		// the icon is a label. A message that is wrapped leaves the box short of room, the icon was then made
+		// narrower, and a label that is too narrow for its text shows "..." in its place
+		if (icon instanceof Region region)
+			region.setMinWidth(Region.USE_PREF_SIZE);
 
 		var box = new HBox(10, icon, textBox, spacer, closeButton);
 		box.setPadding(new Insets(8, 12, 8, 12));
