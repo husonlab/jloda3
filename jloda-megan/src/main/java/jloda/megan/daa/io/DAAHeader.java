@@ -28,6 +28,11 @@ import jloda.megan.io.FileRandomAccessReadOnlyAdapter;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,6 +86,16 @@ public class DAAHeader {
 	// ref annotations:
 	private int numberOfRefAnnotations;
 	private final int[][] refAnnotations = new int[256][];
+	// the same numbers, read from the file where it is mapped, in pieces of 2^28 numbers. One of the two is in use
+	private final ByteBuffer[][] refAnnotationMaps = new ByteBuffer[256][];
+	private static final int REF_ANNOTATION_MAP_BITS = 28;
+	private static final int REF_ANNOTATION_MAP_MASK = (1 << REF_ANNOTATION_MAP_BITS) - 1;
+	/**
+	 * map the annotations rather than keep them on the heap: a file aligned against nr has 500 million references,
+	 * which is 2 GB per classification. Not on Windows, where a file that is mapped cannot be made shorter
+	 */
+	private static final boolean MAP_REF_ANNOTATIONS = Boolean.parseBoolean(System.getProperty("jloda.megan.daa.mapRefAnnotations",
+			String.valueOf(!System.getProperty("os.name", "").toLowerCase().startsWith("windows"))));
 	private final String[] refAnnotationNames = new String[256];
 	private int refAnnotationIndexForTaxonomy = -1;
 
@@ -320,6 +335,13 @@ public class DAAHeader {
 					refAnnotationNames[numberOfRefAnnotations] = ins.readNullTerminatedBytes();
 					if (refAnnotationNames[numberOfRefAnnotations].equals(Classification.Taxonomy))
 						refAnnotationIndexForTaxonomy = numberOfRefAnnotations;
+					if (MAP_REF_ANNOTATIONS) {
+						refAnnotations[numberOfRefAnnotations] = null;
+						refAnnotationMaps[numberOfRefAnnotations] = mapRefAnnotations(getLocationOfBlockInFile(b) + refAnnotationNames[numberOfRefAnnotations].length() + 1, getNumberOfReferences());
+						numberOfRefAnnotations++;
+						continue;
+					}
+					refAnnotationMaps[numberOfRefAnnotations] = null;
 					int[] annotations = refAnnotations[numberOfRefAnnotations] = new int[getNumberOfReferences()];
 					// read in blocks, see loadReferences
 					final byte[] block = new byte[BLOCK_SIZE];
@@ -346,6 +368,23 @@ public class DAAHeader {
 				}
 			}
 		}
+	}
+
+	/**
+	 * maps the numbers of one classification, which start at the given position of the file
+	 */
+	private ByteBuffer[] mapRefAnnotations(long position, int count) throws IOException {
+		final ByteBuffer[] maps = new ByteBuffer[(int) ((count + (long) REF_ANNOTATION_MAP_MASK) >>> REF_ANNOTATION_MAP_BITS)];
+		try (FileChannel channel = FileChannel.open(Path.of(fileName), StandardOpenOption.READ)) {
+			if (position + 4L * count > channel.size())
+				throw new IOException("loadRefAnnotations(): failed (EOF)");
+			for (int m = 0; m < maps.length; m++) {
+				final long first = (long) m << REF_ANNOTATION_MAP_BITS;
+				final long size = 4L * Math.min(1L << REF_ANNOTATION_MAP_BITS, count - first);
+				maps[m] = channel.map(FileChannel.MapMode.READ_ONLY, position + 4L * first, size).order(ByteOrder.LITTLE_ENDIAN);
+			}
+		}
+		return maps;
 	}
 
 	private static final int BLOCK_SIZE = 1 << 20; // 1 MB, a multiple of 4
@@ -614,6 +653,9 @@ public class DAAHeader {
 	public int getRefAnnotation(int refAnnotationIndex, int refNumber) {
 		if (refAnnotationIndex < 0 || refAnnotationIndex >= refAnnotations.length)
 			return 0;
+		final ByteBuffer[] maps = refAnnotationMaps[refAnnotationIndex];
+		if (maps != null)
+			return maps[refNumber >>> REF_ANNOTATION_MAP_BITS].getInt((refNumber & REF_ANNOTATION_MAP_MASK) << 2);
 		return refAnnotations[refAnnotationIndex][refNumber];
 	}
 
