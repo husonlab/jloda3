@@ -373,7 +373,7 @@ public class NexusStreamTokenizer extends StreamTokenizer implements Closeable {
      */
     void setCommentSyntax() {
         resetSyntax();
-        wordChars(1, 126);
+        wordChars(1, 255); // also 127 to 255: such characters, for example accented letters, were dropped and split the line
         eolIsSignificant(true);
         ordinaryChar(']');
         whitespaceChars('\n', '\n');
