@@ -99,11 +99,23 @@ public class ExportImageDialog {
 	 *                  rather than to the node's full bounds, so that a wide pane does not leave white margins
 	 */
 	public static void show(String file, Stage stage, Node mainNode, boolean tightCrop) {
+		show(file, stage, mainNode, tightCrop, "SaveImageDir");
+	}
+
+	/**
+	 * show a dialog for saving as an image in PNG, SVG, PDF or TeX format, and report the file chosen.
+	 *
+	 * @param directoryKey the program property under which the directory is remembered: the dialog opens in the
+	 *                     directory found there and puts the one chosen there, so that a program can have its
+	 *                     images share a directory with its other exports
+	 * @return the file that the image was written to, or null, if the dialog was canceled or writing failed
+	 */
+	public static File show(String file, Stage stage, Node mainNode, boolean tightCrop, String directoryKey) {
 		final var fileChooser = new FileChooser();
 		fileChooser.setTitle("Export Image");
 
 		var previousFormat = ProgramProperties.get("SaveImageFormat", "png");
-		// fall back to the source file's folder; a folder remembered under "SaveImageDir" takes precedence
+		// fall back to the source file's folder; a folder remembered under the key takes precedence
 		fileChooser.setInitialDirectory(new File(file).getParentFile());
 		fileChooser.setInitialFileName(FileUtils.getFileNameWithoutPathOrSuffix(file) + "." + previousFormat);
 
@@ -112,19 +124,21 @@ public class ExportImageDialog {
 		fileChooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter(String.format("Image Files (%s)", StringUtils.toString(supported, ", ")), formats));
 
 		try {
-			var selectedFile = FileChooserManager.showSaveDialog(stage, fileChooser, "SaveImageDir");
+			var selectedFile = FileChooserManager.showSaveDialog(stage, fileChooser, directoryKey);
 			if (selectedFile != null) {
 				var suffix = FileUtils.getFileSuffix(selectedFile.getName()).replaceAll("^.", "");
 				var format = Arrays.stream(supported).filter(s -> s.equalsIgnoreCase(suffix)).findAny().orElse(null);
 				if (format != null) {
 					saveNodeAsImage(mainNode, format, selectedFile, tightCrop);
 					ProgramProperties.put("SaveImageFormat", format);
+					return selectedFile;
 				} else
 					throw new IOException("Unknown image format: " + suffix);
 			}
 		} catch (IOException ex) {
 			NotificationManager.showError("Save image failed: " + ex.getMessage());
 		}
+		return null;
 	}
 
 	public static void saveNodeAsImage(Node node, String formatName, File file) throws IOException {
