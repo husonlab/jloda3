@@ -19,6 +19,8 @@
  */
 package jloda.megan.classification.db;
 
+import jloda.megan.classification.LoadClassifications;
+
 import java.util.Set;
 
 /**
@@ -70,6 +72,7 @@ public class ClassificationsCompatibility {
 	 * @return the comparison result
 	 */
 	public static Result check(String fileDatabase, IClassificationsDatabase currentDb) {
+		fileDatabase = databaseOfStamp(fileDatabase);
 		final var currentName = (currentDb != null ? currentDb.getName() : IClassificationsDatabase.UNNAMED);
 
 		if (fileDatabase == null || fileDatabase.isBlank())
@@ -91,6 +94,24 @@ public class ClassificationsCompatibility {
 				+ "', but the current database is '" + currentName + "'.\n"
 				+ "Taxon and function names or ids may not resolve consistently.\n"
 				+ "Consider switching to classification database '" + fileDatabase + "' before working with this file.");
+	}
+
+	/**
+	 * the classification database that a file's record names. Up to MEGAN 8.0.2, a file meganized from a combined
+	 * mapping database without {@code -cdb} recorded the name of that mapping database (megan8-map-nr50-r1), not of
+	 * the classification database it embeds (megan8-classification-r1). Such a record is read as the latter: the
+	 * release token is the same by construction. Any other record is returned unchanged.
+	 *
+	 * @param fileDatabase the base name recorded in the file, may be null
+	 * @return the name of the classification database, or null
+	 */
+	public static String databaseOfStamp(String fileDatabase) {
+		if (fileDatabase != null && fileDatabase.startsWith("megan8-map-")) {
+			final var pos = fileDatabase.lastIndexOf("-r");
+			if (pos > 0 && fileDatabase.substring(pos + 2).matches("\\d+"))
+				return LoadClassifications.CLASSIFICATION_DATABASE_PREFIX + fileDatabase.substring(pos + 1);
+		}
+		return fileDatabase;
 	}
 
 	/**

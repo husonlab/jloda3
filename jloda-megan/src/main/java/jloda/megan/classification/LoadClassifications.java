@@ -63,6 +63,9 @@ public class LoadClassifications implements IClassificationsDatabase {
 	// classifications together and is marked as the mapping database it primarily is, so both are read here.
 	public static final int MEGM_APPLICATION_ID = 0x4D45474D;
 
+	// what the name of a released classification database starts with; its release token (r1, r2, ...) follows
+	public static final String CLASSIFICATION_DATABASE_PREFIX = "megan8-classification-";
+
 	// a valid tree-table name: letters, digits and underscores only (guards the necessary string concatenation below)
 	private static final Pattern SAFE_IDENTIFIER = Pattern.compile("\\w+");
 
@@ -82,12 +85,30 @@ public class LoadClassifications implements IClassificationsDatabase {
 	public LoadClassifications(String dbFile) throws SQLException {
 		connection = connect(dbFile, true);
 		verifyApplicationId(connection);
-		name = FileUtils.replaceFileSuffix(FileUtils.getFileNameWithoutPath(dbFile), "");
 		loadDbInfo(connection);
+		name = nameOf(FileUtils.replaceFileSuffix(FileUtils.getFileNameWithoutPath(dbFile), ""), dbInfo.get("db_type"), dbInfo.get("db_release"));
 		loadRanks(connection);
 		for (var meta : loadClassificationMetadata(connection)) {
 			name2meta.put(meta.megaName(), meta);
 		}
+	}
+
+	/**
+	 * the name of the classification database held in a file, which is what a meganized file records. A
+	 * classification database is named by its file. A combined mapping database ({@code db_type} "mapping" or "combined") is not:
+	 * the classifications it embeds are those of the classification database of its release, so that is the name,
+	 * and a file meganized from megan8-map-nr50-r1.db records megan8-classification-r1, as one meganized with
+	 * {@code -cdb} does. A mapping database that records no release keeps its file name.
+	 *
+	 * @param fileBaseName the file name without path and suffix
+	 * @param dbType       {@code db_info.db_type}, or null
+	 * @param dbRelease    {@code db_info.db_release}, or null
+	 * @return the name
+	 */
+	public static String nameOf(String fileBaseName, String dbType, String dbRelease) {
+		if (("mapping".equals(dbType) || "combined".equals(dbType)) && dbRelease != null && !dbRelease.isBlank())
+			return CLASSIFICATION_DATABASE_PREFIX + dbRelease.trim();
+		return fileBaseName;
 	}
 
 	// --- IClassificationsDatabase ---

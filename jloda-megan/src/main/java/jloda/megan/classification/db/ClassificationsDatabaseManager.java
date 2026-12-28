@@ -367,6 +367,7 @@ public class ClassificationsDatabaseManager {
 	 * @param fileStamp   the classification database base name recorded in the file, or null
 	 */
 	public static void applyForReading(String cdbOverride, String fileStamp) throws IOException {
+		fileStamp = ClassificationsCompatibility.databaseOfStamp(fileStamp);
 		if (cdbOverride != null && !cdbOverride.isBlank()) {
 			registerIfDifferent(new File(cdbOverride));
 		} else if (fileStamp != null && !fileStamp.isBlank() && !fileStamp.equals(IClassificationsDatabase.UNNAMED)) {
