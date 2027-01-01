@@ -409,6 +409,11 @@ public class DAAParser {
 	 * the score filter for long reads: among the given alignments, or among those of them that have an id in
 	 * one classification, an alignment is not alive if one that is alive overlaps at least half of it and it
 	 * scores less than 95 % of that one. Sets the bit of the alignments that are alive at the end.
+	 * <p>
+	 * An alignment is first tested against all that are alive, and only if none of them covers it does it
+	 * remove those that it covers in turn. Until 1.2027 the two were done in one pass, so an alignment could
+	 * remove one and then be found covered by another, depending on the order in which the tree returned them.
+	 * DIAMOND writes the alignments of a query by non-increasing score, and then nothing is ever removed
 	 *
 	 * @param refAnnotationIndex index of a classification of the file, or -1 for all alignments
 	 */
@@ -422,17 +427,18 @@ public class DAAParser {
 
 			var covered = false;
 
-			for (var other : intervalTree.getIntervals(interval)) {
-				if (alive.contains(other)) {
-					if (interval.overlap(other) >= 0.5 * interval.length() && interval.getData().getScore() < 0.95 * other.getData().getScore()) {
-						covered = true;
-						break;
-					} else if (interval.overlap(other) >= 0.5 * other.length() && other.getData().getScore() < 0.95 * interval.getData().getScore()) {
-						alive.remove(other);
-					}
+			final var overlapping = intervalTree.getIntervals(interval);
+			for (var other : overlapping) {
+				if (alive.contains(other) && interval.overlap(other) >= 0.5 * interval.length() && interval.getData().getScore() < 0.95 * other.getData().getScore()) {
+					covered = true;
+					break;
 				}
 			}
 			if (!covered) {
+				for (var other : overlapping) {
+					if (alive.contains(other) && interval.overlap(other) >= 0.5 * other.length() && other.getData().getScore() < 0.95 * interval.getData().getScore())
+						alive.remove(other);
+				}
 				alive.add(interval);
 				intervalTree.add(interval);
 			}

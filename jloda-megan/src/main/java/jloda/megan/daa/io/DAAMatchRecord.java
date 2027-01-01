@@ -114,6 +114,11 @@ public class DAAMatchRecord {
 	 * identities
 	 * mismatches
 	 * gapOpeningS
+	 * <p>
+	 * A frame shift is written as a substitution by the letter / or \. It is a column of the alignment and so
+	 * counts toward len, as in the length that DIAMOND reports, but it is not a letter of the reference and not
+	 * a mismatch. Until 1.2027 it was counted as both, so that subjectLen and mismatches were too large by the
+	 * number of frame shifts
 	 */
 	private void parseTranscript(PackedTranscript transcript) {
 		translatedQueryLen = 0;
@@ -143,10 +148,11 @@ public class DAAMatchRecord {
 
 					} else if (c == '\\') {  // forward shift
 						frameShiftAdjustmentForBlastXMode -= 2; // plus 1 for frame shift and 3 for translatedQueryLen increment
+					} else {
+						subjectLen += count;
+						mismatches += count;
 					}
 					translatedQueryLen += count;
-					subjectLen += count;
-					mismatches += count;
 					d = 0;
 				}
 				case op_insertion -> {
